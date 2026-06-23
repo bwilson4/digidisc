@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Digi-Disc Online</title>
+
+<style>
+
+body{
+    font-family:Arial,sans-serif;
+    text-align:center;
+    background:#f5f5f5;
+    margin:20px;
+}
+
+h1{
+    margin-bottom:5px;
+}
+
+#discContainer{
+    display:flex;
+    justify-content:center;
+    gap:15px;
+    flex-wrap:wrap;
+    margin:30px 0;
+}
+
+.disc{
+    width:110px;
+    height:110px;
+    border-radius:50%;
+    position:relative;
+    cursor:pointer;
+    border:4px solid rgba(0,0,0,.25);
+    box-shadow:0 3px 10px rgba(0,0,0,.25);
+    user-select:none;
+}
+
+.centerDot{
+    position:absolute;
+    width:16px;
+    height:16px;
+    border-radius:50%;
+    background:black;
+    left:50%;
+    top:50%;
+    transform:translate(-50%,-50%);
+}
+
+.sym{
+    position:absolute;
+    font-weight:bold;
+    font-size:22px;
+}
+
+.top{
+    top:8px;
+    left:50%;
+    transform:translateX(-50%);
+}
+
+.right{
+    right:10px;
+    top:50%;
+    transform:translateY(-50%);
+}
+
+.bottom{
+    bottom:8px;
+    left:50%;
+    transform:translateX(-50%);
+}
+
+.left{
+    left:10px;
+    top:50%;
+    transform:translateY(-50%);
+}
+
+#equations{
+    margin-top:30px;
+}
+
+.eq{
+    font-size:24px;
+    margin:12px;
+}
+
+.good{
+    color:green;
+    font-weight:bold;
+}
+
+.bad{
+    color:red;
+    font-weight:bold;
+}
+
+#message{
+    margin-top:25px;
+    font-size:34px;
+    font-weight:bold;
+    color:green;
+}
+
+button{
+    padding:10px 16px;
+    margin:5px;
+    font-size:16px;
+    cursor:pointer;
+}
+
+</style>
+</head>
+<body>
+
+<h1>Digi-Disc</h1>
+<p>Click a disc to rotate. Drag discs to reorder.</p>
+
+<button onclick="shufflePuzzle()">Shuffle</button>
+<button onclick="resetPuzzle()">Reset</button>
+
+<div id="discContainer"></div>
+
+<div id="equations"></div>
+
+<div id="message"></div>
+
+<script>
+
+const STARTING_DISCS = [
+
+{
+    name:"Red",
+    color:"#e53935",
+    symbols:["1","3","2","4"]
+},
+
+{
+    name:"White",
+    color:"#ffffff",
+    symbols:["+","×","−","÷"]
+},
+
+{
+    name:"Orange",
+    color:"#fb8c00",
+    symbols:["1","4","3","2"]
+},
+
+{
+    name:"Grey",
+    color:"#bdbdbd",
+    symbols:["=","=","=","="]
+},
+
+{
+    name:"Yellow",
+    color:"#fdd835",
+    symbols:["1","4","2","3"]
+},
+
+{
+    name:"Blue",
+    color:"#1e88e5",
+    symbols:["+","×","÷","−"]
+},
+
+{
+    name:"Green",
+    color:"#43a047",
+    symbols:["1","3","4","2"]
+}
+
+];
+
+let discs = JSON.parse(JSON.stringify(STARTING_DISCS));
+
+discs.forEach(d=>d.rotation=0);
+
+function symbol(disc,side){
+    return disc.symbols[(side+disc.rotation)%4];
+}
+
+function evaluate(a,op,b){
+
+    a=Number(a);
+    b=Number(b);
+
+    switch(op){
+
+        case "+":
+            return a+b;
+
+        case "−":
+            return a-b;
+
+        case "×":
+            return a*b;
+
+        case "÷":
+            return b===0 ? NaN : a/b;
+    }
+}
+
+function equationForSide(side){
+
+    const vals = discs.map(d=>symbol(d,side));
+
+    const eqPos = vals.indexOf("=");
+
+    const left = vals.slice(0,eqPos);
+    const right = vals.slice(eqPos+1);
+
+    if(left.length!==3 || right.length!==3){
+
+        return {
+            text:vals.join(" "),
+            valid:false
+        };
+    }
+
+    const leftVal =
+        evaluate(left[0],left[1],left[2]);
+
+    const rightVal =
+        evaluate(right[0],right[1],right[2]);
+
+    const valid =
+        Math.abs(leftVal-rightVal) < 1e-10;
+
+    return {
+
+        text:
+        `${left.join(" ")} = ${right.join(" ")}`,
+
+        values:
+        `${leftVal} = ${rightVal}`,
+
+        valid
+    };
+}
+
+function renderDiscs(){
+
+    const container =
+        document.getElementById("discContainer");
+
+    container.innerHTML="";
+
+    discs.forEach((disc,index)=>{
+
+        const div=document.createElement("div");
+
+        div.className="disc";
+
+        div.style.background=disc.color;
+
+        div.draggable=true;
+
+        div.addEventListener("click",()=>{
+
+            disc.rotation =
+                (disc.rotation+1)%4;
+
+            render();
+        });
+
+        div.addEventListener("dragstart",e=>{
+
+            e.dataTransfer.setData(
+                "text/plain",
+                index
+            );
+        });
+
+        div.addEventListener("dragover",e=>{
+
+            e.preventDefault();
+        });
+
+        div.addEventListener("drop",e=>{
+
+            e.preventDefault();
+
+            const from =
+                Number(
+                    e.dataTransfer.getData("text/plain")
+                );
+
+            const moved =
+                discs.splice(from,1)[0];
+
+            discs.splice(index,0,moved);
+
+            render();
+        });
+
+        div.innerHTML=`
+
+            <div class="sym top">
+                ${symbol(disc,0)}
+            </div>
+
+            <div class="sym right">
+                ${symbol(disc,1)}
+            </div>
+
+            <div class="sym bottom">
+                ${symbol(disc,2)}
+            </div>
+
+            <div class="sym left">
+                ${symbol(disc,3)}
+            </div>
+
+            <div class="centerDot"></div>
+
+        `;
+
+        container.appendChild(div);
+    });
+}
+
+function renderEquations(){
+
+    const eqDiv =
+        document.getElementById("equations");
+
+    eqDiv.innerHTML="";
+
+    const names=[
+        "North",
+        "East",
+        "South",
+        "West"
+    ];
+
+    let solved=true;
+
+    for(let side=0;side<4;side++){
+
+        const eq=
+            equationForSide(side);
+
+        if(!eq.valid)
+            solved=false;
+
+        const row=
+            document.createElement("div");
+
+        row.className="eq";
+
+        row.innerHTML=`
+
+            <b>${names[side]}:</b>
+
+            ${eq.text}
+
+            &nbsp;&nbsp;
+
+            (${eq.values})
+
+            <span class="${
+                eq.valid ? 'good':'bad'
+            }">
+
+            ${eq.valid ? '✓':'✗'}
+
+            </span>
+        `;
+
+        eqDiv.appendChild(row);
+    }
+
+    document.getElementById("message")
+        .innerHTML =
+        solved
+        ? "🎉 ALL FOUR SIDES CORRECT!"
+        : "";
+}
+
+function render(){
+
+    renderDiscs();
+    renderEquations();
+}
+
+function shufflePuzzle(){
+
+    for(let i=discs.length-1;i>0;i--){
+
+        const j=
+            Math.floor(
+                Math.random()*(i+1)
+            );
+
+        [discs[i],discs[j]]=
+        [discs[j],discs[i]];
+    }
+
+    discs.forEach(d=>{
+
+        d.rotation=
+            Math.floor(Math.random()*4);
+    });
+
+    render();
+}
+
+function resetPuzzle(){
+
+    discs =
+        JSON.parse(
+            JSON.stringify(
+                STARTING_DISCS
+            )
+        );
+
+    discs.forEach(d=>d.rotation=0);
+
+    render();
+}
+
+render();
+
+</script>
+
+</body>
+</html>
